@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>법령 검색</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f8f9fa; --surface: #fff; --border: #dee2e6;
+  --text: #212529; --text2: #495057; --text3: #868e96;
+  --primary: #1971c2; --primary-light: #e7f5ff;
+  --mark-bg: #fff3bf; --mark-text: #212529;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  background: var(--bg); color: var(--text);
+  line-height: 1.6; font-size: 15px;
+}
+
+/* 헤더 */
+.header {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 12px 24px;
+}
+.header h1 { font-size: 18px; font-weight: 700; margin-bottom: 8px; color: var(--primary); }
+.search-row { display: flex; gap: 8px; align-items: center; }
+.search-input {
+  flex: 1; padding: 10px 16px; font-size: 16px;
+  border: 2px solid var(--border); border-radius: 8px;
+  outline: none; transition: border-color 0.2s;
+}
+.search-input:focus { border-color: var(--primary); }
+.search-info { font-size: 13px; color: var(--text3); margin-top: 6px; }
+
+/* 레이아웃 */
+.layout { display: flex; max-width: 1400px; margin: 0 auto; min-height: calc(100vh - 120px); }
+
+/* 사이드바 */
+.sidebar {
+  width: 200px; flex-shrink: 0; padding: 16px;
+  border-right: 1px solid var(--border); background: var(--surface);
+}
+.sidebar h3 { font-size: 13px; color: var(--text3); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+.cat-btn {
+  display: flex; justify-content: space-between; align-items: center;
+  width: 100%; padding: 6px 10px; margin-bottom: 2px;
+  border: none; background: transparent; cursor: pointer;
+  border-radius: 6px; font-size: 14px; color: var(--text2);
+  text-align: left; transition: background 0.15s;
+}
+.cat-btn:hover { background: var(--primary-light); }
+.cat-btn.active { background: var(--primary); color: #fff; font-weight: 600; }
+.cat-btn .cnt { font-size: 12px; opacity: 0.7; }
+
+/* 메인 */
+.main { flex: 1; padding: 16px 24px; min-width: 0; }
+
+/* 결과 */
+.result-item {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px 18px; margin-bottom: 8px;
+  cursor: pointer; transition: box-shadow 0.15s;
+}
+.result-item:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+.result-meta { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; flex-wrap: wrap; }
+.result-title { font-weight: 600; color: var(--primary); font-size: 15px; }
+.result-badge {
+  font-size: 11px; padding: 2px 8px; border-radius: 4px;
+  background: var(--primary-light); color: var(--primary); font-weight: 500;
+}
+.result-article { font-size: 14px; color: var(--text2); }
+.result-snippet { font-size: 14px; color: var(--text2); margin-top: 4px; line-height: 1.5; }
+.result-snippet mark { background: var(--mark-bg); color: var(--mark-text); padding: 1px 2px; border-radius: 2px; }
+
+/* 페이지네이션 */
+.pagination { display: flex; gap: 4px; justify-content: center; margin-top: 16px; }
+.page-btn {
+  padding: 6px 12px; border: 1px solid var(--border); background: var(--surface);
+  border-radius: 6px; cursor: pointer; font-size: 14px;
+}
+.page-btn:hover { background: var(--primary-light); }
+.page-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+/* 상세 모달 */
+.modal-overlay {
+  display: none; position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,0.4); overflow-y: auto;
+}
+.modal-overlay.open { display: flex; justify-content: center; padding: 40px 20px; }
+.modal {
+  background: var(--surface); border-radius: 12px;
+  width: 100%; max-width: 900px; padding: 24px 32px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.15); position: relative;
+  align-self: flex-start;
+}
+.modal-close {
+  position: absolute; top: 12px; right: 16px;
+  background: none; border: none; font-size: 24px; cursor: pointer; color: var(--text3);
+}
+.modal h2 { font-size: 20px; margin-bottom: 4px; }
+.modal-dept { color: var(--text3); font-size: 13px; margin-bottom: 16px; }
+.modal-group { margin-bottom: 16px; display: flex; gap: 6px; flex-wrap: wrap; }
+.group-chip {
+  padding: 4px 12px; border-radius: 20px; font-size: 13px;
+  border: 1px solid var(--border); cursor: pointer; background: var(--surface);
+}
+.group-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.article-item { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.article-item:last-child { border-bottom: none; }
+.article-head { font-weight: 600; color: var(--primary); margin-bottom: 4px; }
+.article-chapter { font-size: 12px; color: var(--text3); }
+.article-content { white-space: pre-wrap; font-size: 14px; line-height: 1.7; color: var(--text); }
+
+/* 빈 상태 */
+.empty { text-align: center; padding: 60px 20px; color: var(--text3); }
+.empty-icon { font-size: 48px; margin-bottom: 12px; }
+.empty p { font-size: 15px; }
+
+/* 탭 */
+.modal-tabs { display: flex; gap: 0; border-bottom: 2px solid var(--border); margin-bottom: 16px; }
+.modal-tab {
+  padding: 8px 20px; border: none; background: transparent; cursor: pointer;
+  font-size: 14px; font-weight: 500; color: var(--text3);
+  border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.15s;
+}
+.modal-tab:hover { color: var(--text); }
+.modal-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+/* 이력 */
+.history-list { list-style: none; }
+.history-item {
+  display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border);
+  align-items: flex-start;
+}
+.history-item:last-child { border-bottom: none; }
+.history-date { flex-shrink: 0; font-size: 13px; color: var(--text3); width: 100px; }
+.history-badge {
+  flex-shrink: 0; font-size: 11px; padding: 2px 8px; border-radius: 4px;
+  font-weight: 500; white-space: nowrap;
+}
+.history-badge.amend-일부개정 { background: #e7f5ff; color: #1971c2; }
+.history-badge.amend-전부개정 { background: #fff3bf; color: #e67700; }
+.history-badge.amend-타법개정 { background: #f1f3f5; color: #495057; }
+.history-badge.amend-제정 { background: #d3f9d8; color: #2b8a3e; }
+.history-badge.amend-폐지 { background: #ffe3e3; color: #c92a2a; }
+.history-msg { font-size: 14px; color: var(--text); }
+
+/* 로딩 */
+.loading { text-align: center; padding: 40px; color: var(--text3); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>법령 검색</h1>
+  <div class="search-row">
+    <input class="search-input" type="text" placeholder="검색어를 입력하세요 (예: 개인정보, 징역 AND 벌금)" id="searchInput" autofocus>
+  </div>
+  <div class="search-info" id="searchInfo"></div>
+</div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main" id="main">
+    <div class="empty">
+      <div class="empty-icon">&#x2696;</div>
+      <p>검색어를 입력하면 대한민국 법령 조문을 검색합니다.</p>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const API = '/api';
+
+let state = { query: '', category: '', field: '', page: 1, perPage: 50 };
+let debounceTimer = null;
+
+// --- 초기화 ---
+async function init() {
+  const stats = await fetchJson(`${API}/stats`);
+  renderSidebar(stats);
+  $('#searchInput').addEventListener('input', e => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => { state.query = e.target.value; state.page = 1; doSearch(); }, 300);
+  });
+  $('#searchInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { clearTimeout(debounceTimer); state.query = e.target.value; state.page = 1; doSearch(); }
+  });
+  $('#modalOverlay').addEventListener('click', e => {
+    if (e.target === $('#modalOverlay')) closeModal();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+}
+
+// --- 사이드바 ---
+function renderSidebar(stats) {
+  let html = `<h3>법령종류</h3>`;
+  html += `<button class="cat-btn active" data-cat="">전체 <span class="cnt">${stats.total_laws.toLocaleString()}</span></button>`;
+  for (const c of stats.categories) {
+    html += `<button class="cat-btn" data-cat="${c.name}">${c.name} <span class="cnt">${c.count.toLocaleString()}</span></button>`;
+  }
+
+  html += `<h3 style="margin-top:16px">법령분류</h3>`;
+  html += `<select id="fieldSelect" style="width:100%;padding:6px;border-radius:6px;border:1px solid var(--border);font-size:13px">`;
+  html += `<option value="">전체 분류</option>`;
+  for (const f of stats.fields) {
+    html += `<option value="${f.code}">${f.name} (${f.count})</option>`;
+  }
+  html += `</select>`;
+
+  $('#sidebar').innerHTML = html;
+  $('#sidebar').querySelectorAll('.cat-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.category = btn.dataset.cat;
+      state.page = 1;
+      $('#sidebar').querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      doSearch();
+    });
+  });
+  $('#fieldSelect').addEventListener('change', e => {
+    state.field = e.target.value;
+    state.page = 1;
+    doSearch();
+  });
+}
+
+// --- 검색 ---
+async function doSearch() {
+  if (!state.query.trim()) {
+    $('#main').innerHTML = `<div class="empty"><div class="empty-icon">&#x2696;</div><p>검색어를 입력하면 대한민국 법령 조문을 검색합니다.</p></div>`;
+    $('#searchInfo').textContent = '';
+    return;
+  }
+  $('#main').innerHTML = `<div class="loading">검색 중...</div>`;
+  const params = new URLSearchParams({ q: state.query, category: state.category, field: state.field, page: state.page, per_page: state.perPage });
+  const data = await fetchJson(`${API}/search?${params}`);
+  renderResults(data);
+}
+
+function renderResults(data) {
+  const { results, total, page, per_page } = data;
+  if (total === 0) {
+    $('#main').innerHTML = `<div class="empty"><p>검색 결과가 없습니다.</p></div>`;
+    $('#searchInfo').textContent = '';
+    return;
+  }
+
+  const totalPages = Math.ceil(total / per_page);
+  const start = (page - 1) * per_page + 1;
+  const end = Math.min(page * per_page, total);
+  $('#searchInfo').textContent = `${total.toLocaleString()}건 중 ${start}-${end}`;
+
+  let html = '';
+  for (const r of results) {
+    const artLabel = r.article_no ? `${r.article_no}${r.article_title ? ' (' + r.article_title + ')' : ''}` : '';
+    html += `
+      <div class="result-item" data-law-id="${r.law_id}" data-group-id="${r.group_id}">
+        <div class="result-meta">
+          <span class="result-title">${esc(r.title)}</span>
+          <span class="result-badge">${esc(r.category)}</span>
+          ${r.department ? `<span class="result-badge" style="background:#f1f3f5;color:var(--text3)">${esc(r.department)}</span>` : ''}
+        </div>
+        ${artLabel ? `<div class="result-article">${r.chapter ? esc(r.chapter) + ' &gt; ' : ''}${esc(artLabel)}</div>` : ''}
+        <div class="result-snippet">${cleanSnippet(r.snippet)}</div>
+      </div>`;
+  }
+
+  // 페이지네이션
+  if (totalPages > 1) {
+    html += `<div class="pagination">`;
+    if (page > 1) html += `<button class="page-btn" data-page="${page-1}">&laquo;</button>`;
+    const startP = Math.max(1, page - 4);
+    const endP = Math.min(totalPages, page + 4);
+    for (let i = startP; i <= endP; i++) {
+      html += `<button class="page-btn${i === page ? ' active' : ''}" data-page="${i}">${i}</button>`;
+    }
+    if (page < totalPages) html += `<button class="page-btn" data-page="${page+1}">&raquo;</button>`;
+    html += `</div>`;
+  }
+
+  $('#main').innerHTML = html;
+
+  // 이벤트
+  $('#main').querySelectorAll('.result-item').forEach(el => {
+    el.addEventListener('click', () => openLawDetail(+el.dataset.lawId, +el.dataset.groupId));
+  });
+  $('#main').querySelectorAll('.page-btn').forEach(btn => {
+    btn.addEventListener('click', () => { state.page = +btn.dataset.page; doSearch(); window.scrollTo(0, 0); });
+  });
+}
+
+// --- 상세 모달 ---
+let modalState = { lawData: null, groupData: null, historyData: null, activeLawId: null, activeTab: 'articles' };
+
+async function openLawDetail(lawId, groupId) {
+  $('#modalOverlay').classList.add('open');
+  $('#modal').innerHTML = `<div class="loading">불러오는 중...</div>`;
+  modalState.activeTab = 'articles';
+
+  const [lawData, groupData, historyData] = await Promise.all([
+    fetchJson(`${API}/law/${lawId}`),
+    fetchJson(`${API}/group/${groupId}`),
+    fetchJson(`${API}/law/${lawId}/history`),
+  ]);
+
+  modalState = { lawData, groupData, historyData, activeLawId: lawId, activeTab: 'articles' };
+  renderModal();
+}
+
+function renderModal() {
+  const { lawData, groupData, historyData, activeLawId, activeTab } = modalState;
+  const { law, articles } = lawData;
+  const historyCount = historyData.history.length;
+
+  let html = `<button class="modal-close" id="modalClose">&times;</button>`;
+  html += `<h2>${esc(law.title)}</h2>`;
+  html += `<div class="modal-dept">${esc(law.category)} | ${esc(law.department || '')} | ${law.status || ''} | 시행 ${law.enforce_date || ''}</div>`;
+
+  // 그룹 내 관련 법령
+  if (groupData.laws.length > 1) {
+    html += `<div class="modal-group">`;
+    for (const gl of groupData.laws) {
+      html += `<span class="group-chip${gl.id === activeLawId ? ' active' : ''}" data-law-id="${gl.id}" data-group-id="${law.group_id}">${esc(gl.title)}</span>`;
+    }
+    html += `</div>`;
+  }
+
+  // 탭
+  html += `<div class="modal-tabs">`;
+  html += `<button class="modal-tab${activeTab === 'articles' ? ' active' : ''}" data-tab="articles">조문</button>`;
+  html += `<button class="modal-tab${activeTab === 'history' ? ' active' : ''}" data-tab="history">변경 이력 (${historyCount})</button>`;
+  html += `</div>`;
+
+  html += `<div id="modalTabContent">`;
+  if (activeTab === 'articles') {
+    html += renderArticlesTab(law, articles);
+  } else {
+    html += renderHistoryTab(historyData.history);
+  }
+  html += `</div>`;
+
+  $('#modal').innerHTML = html;
+  $('#modalClose').addEventListener('click', closeModal);
+
+  // 탭 전환
+  $('#modal').querySelectorAll('.modal-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      modalState.activeTab = tab.dataset.tab;
+      renderModal();
+    });
+  });
+
+  // 그룹 칩 클릭
+  $('#modal').querySelectorAll('.group-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      openLawDetail(+chip.dataset.lawId, +chip.dataset.groupId);
+    });
+  });
+}
+
+function renderArticlesTab(law, articles) {
+  let html = '';
+  let currentChapter = null;
+  for (const a of articles) {
+    if (a.chapter && a.chapter !== currentChapter) {
+      currentChapter = a.chapter;
+      html += `<div class="article-chapter" style="margin-top:16px;padding:6px 0;font-weight:600;font-size:14px;color:var(--primary)">${esc(currentChapter)}</div>`;
+    }
+    const heading = a.article_no ? `${a.article_no}${a.article_title ? ' (' + a.article_title + ')' : ''}` : '(부칙)';
+    html += `
+      <div class="article-item">
+        <div class="article-head">${esc(heading)}</div>
+        <div class="article-content">${md(a.content)}</div>
+      </div>`;
+  }
+  if (law.source_url) {
+    html += `<div style="margin-top:16px;text-align:right"><a href="${esc(law.source_url)}" target="_blank" style="color:var(--primary);font-size:13px">법령정보센터에서 보기 &rarr;</a></div>`;
+  }
+  return html;
+}
+
+function renderHistoryTab(history) {
+  if (!history.length) return `<div class="empty"><p>변경 이력이 없습니다.</p></div>`;
+  let html = `<ul class="history-list">`;
+  for (const h of history) {
+    const date = h.commit_date.split('T')[0];
+    const badgeClass = h.amendment_type ? `amend-${h.amendment_type}` : '';
+    html += `
+      <li class="history-item">
+        <span class="history-date">${esc(date)}</span>
+        ${h.amendment_type ? `<span class="history-badge ${badgeClass}">${esc(h.amendment_type)}</span>` : ''}
+        <span class="history-msg">${esc(h.message)}</span>
+      </li>`;
+  }
+  html += `</ul>`;
+  return html;
+}
+
+function closeModal() { $('#modalOverlay').classList.remove('open'); }
+
+// --- 유틸 ---
+async function fetchJson(url) {
+  const res = await fetch(url);
+  return res.json();
+}
+
+function esc(s) {
+  if (!s) return '';
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function cleanSnippet(s) {
+  if (!s) return '';
+  // snippet은 이미 <mark> 포함된 HTML — 마크다운 잔재만 정리
+  s = s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  s = s.replace(/(\d+)\\[.．]/g, '$1.');
+  return s;
+}
+
+function md(s) {
+  if (!s) return '';
+  let h = esc(s);
+  // **bold** → <b>
+  h = h.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  // 1\. → 1.  (escaped list markers)
+  h = h.replace(/(\d+)\\[.．]/g, '$1.');
+  // <개정 ...> → styled tag
+  h = h.replace(/&lt;(개정[^&]*)&gt;/g, '<span style="color:var(--text3);font-size:12px">&lt;$1&gt;</span>');
+  h = h.replace(/&lt;(신설[^&]*)&gt;/g, '<span style="color:var(--text3);font-size:12px">&lt;$1&gt;</span>');
+  h = h.replace(/&lt;(삭제[^&]*)&gt;/g, '<span style="color:var(--text3);font-size:12px">&lt;$1&gt;</span>');
+  // 「법령명」→ styled
+  h = h.replace(/「(.+?)」/g, '<span style="color:var(--primary)">「$1」</span>');
+  return h;
+}
+
+init();
+</script>
+</body>
+</html>
